@@ -10,56 +10,44 @@ from processamento import (
 )
 from utils.io_imagem import carregar_imagem_png, preparar_para_download
 
-# Definição dos grupos exatamente como na interface de referência
+# Mapeamento exato das operações permitidas por tipo de imagem:
+# "rgb"   -> exclusiva de imagem colorida
+# "cinza" -> exclusiva de escala de cinza (ex: equalização de histograma)
+# "ambos" -> funciona tanto em escala de cinza quanto em RGB
 GRUPOS_OPERACOES = {
-    "🖼️ Decomposição": {
-        "tipo_permitido": "rgb",
-        "ops": [
-            "Decomposição RGB",
-            "Decomposição HSV",
-        ],
-    },
-    "☀️ Processamento de Intensidade": {
-        "tipo_permitido": "cinza",
-        "ops": [
-            "Limiarização",
-            "Transformação logarítmica",
-            "Transformação de potência",
-            "Equalização de histograma",
-            "Fatiamento por intensidade",
-        ],
-    },
-    "🎛️ Filtros Espaciais": {
-        "tipo_permitido": "cinza",
-        "ops": [
-            "Filtro de média gaussiana",
-            "Filtro de mediana",
-            "Filtro de mínimo",
-            "Filtro de máximo",
-            "Máscara de aguçamento",
-            "Laplaciano",
-            "Gradiente de Sobel",
-            "Filtro adaptativo de mediana",
-        ],
-    },
-    "〰️ Filtros no Domínio da Frequência": {
-        "tipo_permitido": "cinza",
-        "ops": [
-            "Passa-baixa Gaussiano",
-            "Passa-alta Gaussiano",
-            "Passa-baixa Butterworth",
-            "Passa-alta Butterworth",
-        ],
-    },
-    "✨ Ruídos": {
-        "tipo_permitido": "cinza",
-        "ops": [
-            "Ruído Gaussiano",
-            "Ruído Sal",
-            "Ruído Pimenta",
-            "Ruído Sal e Pimenta",
-        ],
-    },
+    " Decomposição": [
+        ("Decomposição RGB", "rgb"),
+        ("Decomposição HSV", "rgb"),
+    ],
+    " Processamento de Intensidade": [
+        ("Limiarização", "cinza"),
+        ("Transformação logarítmica", "ambos"),
+        ("Transformação de potência", "ambos"),
+        ("Equalização de histograma", "cinza"),
+        ("Fatiamento por intensidade", "cinza"),
+    ],
+    " Filtros Espaciais": [
+        ("Filtro de média gaussiana", "ambos"),
+        ("Filtro de mediana", "ambos"),
+        ("Filtro de mínimo", "ambos"),
+        ("Filtro de máximo", "ambos"),
+        ("Máscara de aguçamento", "ambos"),
+        ("Laplaciano", "ambos"),
+        ("Gradiente de Sobel", "ambos"),
+        ("Filtro adaptativo de mediana", "ambos"),
+    ],
+    " Filtros no Domínio da Frequência": [
+        ("Passa-baixa Gaussiano", "ambos"),
+        ("Passa-alta Gaussiano", "ambos"),
+        ("Passa-baixa Butterworth", "ambos"),
+        ("Passa-alta Butterworth", "ambos"),
+    ],
+    " Ruídos": [
+        ("Ruído Gaussiano", "ambos"),
+        ("Ruído Sal", "ambos"),
+        ("Ruído Pimenta", "ambos"),
+        ("Ruído Sal e Pimenta", "ambos"),
+    ],
 }
 
 
@@ -206,7 +194,7 @@ def renderizar_interface():
         """
         <div class="pixellab-header">
             <div class="pixellab-title">
-                <span style="background:#1ca3c8; padding:4px 8px; border-radius:6px; font-size:1rem;">🖼️</span>
+                <span style="background:#1ca3c8; padding:4px 8px; border-radius:6px; font-size:1rem;"></span>
                 <span>PixelLab — Processamento Digital de Imagens</span>
             </div>
             <div style="color:#8b949e; font-size:0.85rem;">UFPB • CI • DSC</div>
@@ -219,14 +207,14 @@ def renderizar_interface():
     col_up, col_nome, col_badge, col_save = st.columns([1.4, 2.5, 1.3, 1.5], vertical_alignment="center")
 
     with col_up:
-        arquivo = st.file_uploader("📂 Abrir imagem PNG", type=["png"], label_visibility="collapsed")
+        arquivo = st.file_uploader(" Abrir imagem PNG", type=["png"], label_visibility="collapsed")
 
     if arquivo is None:
         with col_nome:
             st.markdown('<div class="file-box">Nenhum arquivo selecionado...</div>', unsafe_allow_html=True)
         with col_badge:
             st.markdown('<div class="badge-tipo">Aguardando PNG</div>', unsafe_allow_html=True)
-        st.info("👆 Clique em **Browse files** acima para carregar uma imagem `.png` (8 bits escala de cinza ou 24 bits RGB).")
+        st.info(" Clique em **Browse files** acima para carregar uma imagem `.png` (8 bits escala de cinza ou 24 bits RGB).")
         return
 
     img_entrada, tipo_img = carregar_imagem_png(arquivo)
@@ -235,18 +223,18 @@ def renderizar_interface():
     if "operacao_ativa" not in st.session_state:
         st.session_state.operacao_ativa = "Decomposição RGB" if tipo_img == "rgb" else "Filtro de média gaussiana"
 
-    # Se o usuário carregou imagem RGB mas estava numa operação de cinza (ou vice-versa), ajusta automaticamente
+    # Filtra apenas operações compatíveis com o tipo atual (rgb, cinza ou ambos)
     ops_validas = [
         op
-        for grupo in GRUPOS_OPERACOES.values()
-        if grupo["tipo_permitido"] == tipo_img
-        for op in grupo["ops"]
+        for ops_grupo in GRUPOS_OPERACOES.values()
+        for op, suporte in ops_grupo
+        if suporte in ("ambos", tipo_img)
     ]
     if st.session_state.operacao_ativa not in ops_validas:
         st.session_state.operacao_ativa = ops_validas[0]
 
     with col_nome:
-        st.markdown(f'<div class="file-box">📄 {arquivo.name}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="file-box"> {arquivo.name}</div>', unsafe_allow_html=True)
     with col_badge:
         texto_badge = "RGB • 24 bits" if tipo_img == "rgb" else "Cinza • 8 bits"
         st.markdown(f'<div class="badge-tipo">{texto_badge}</div>', unsafe_allow_html=True)
@@ -264,17 +252,17 @@ def renderizar_interface():
     # -------------------------------------------------------------------------
     with col_menu:
         with st.container(border=True):
-            for nome_grupo, info_grupo in GRUPOS_OPERACOES.items():
-                compativel = info_grupo["tipo_permitido"] == tipo_img
+            for nome_grupo, ops_grupo in GRUPOS_OPERACOES.items():
                 with st.expander(nome_grupo, expanded=True):
-                    for op in info_grupo["ops"]:
+                    for op, suporte in ops_grupo:
+                        compativel = suporte in ("ambos", tipo_img)
                         selecionada = st.session_state.operacao_ativa == op
                         if st.button(
                             op,
                             key=f"btn_{op}",
                             use_container_width=True,
                             type="primary" if selecionada else "secondary",
-                            disabled=not compativel,  # Desabilita operações incompatíveis
+                            disabled=not compativel,  # Bloqueia apenas operações incompatíveis
                         ):
                             st.session_state.operacao_ativa = op
                             st.rerun()
@@ -283,12 +271,16 @@ def renderizar_interface():
     img_saida = img_entrada.copy()
     dados_acessorios = None
 
+    # Cálculo dinâmico do raio máximo na frequência (espectro com padding 2M x 2N tem raio = hypot(M, N))
+    max_d0 = max(10, int(np.hypot(img_entrada.shape[0], img_entrada.shape[1])))
+    default_d0 = min(30, max_d0)
+
     # -------------------------------------------------------------------------
     # 2. PAINEL DIREITO: PARÂMETROS DA OPERAÇÃO + INFORMAÇÕES DA IMAGEM
     # -------------------------------------------------------------------------
     with col_direita:
         with st.container(border=True):
-            st.markdown("#### ⚙️ Parâmetros da operação")
+            st.markdown("####  Parâmetros da operação")
             st.markdown(f'<div class="op-ativa-box">{op_atual}</div>', unsafe_allow_html=True)
 
             # --- DECOMPOSIÇÃO ---
@@ -371,20 +363,20 @@ def renderizar_interface():
 
             # --- FILTROS NA FREQUÊNCIA ---
             elif op_atual == "Passa-baixa Gaussiano":
-                d0 = st.slider("Frequência de corte (D0)", 1, 250, 30)
+                d0 = st.slider(f"Frequência de corte D0 (1 a {max_d0})", 1, max_d0, default_d0)
                 img_saida = filtros_freq.passa_baixa_gaussiano(img_entrada, d0)
 
             elif op_atual == "Passa-alta Gaussiano":
-                d0 = st.slider("Frequência de corte (D0)", 1, 250, 30)
+                d0 = st.slider(f"Frequência de corte D0 (1 a {max_d0})", 1, max_d0, default_d0)
                 img_saida = filtros_freq.passa_alta_gaussiano(img_entrada, d0)
 
             elif op_atual == "Passa-baixa Butterworth":
-                d0 = st.slider("Frequência de corte (D0)", 1, 250, 30)
+                d0 = st.slider(f"Frequência de corte D0 (1 a {max_d0})", 1, max_d0, default_d0)
                 ordem = st.slider("Ordem do filtro (n)", 1, 10, 2)
                 img_saida = filtros_freq.passa_baixa_butterworth(img_entrada, d0, ordem)
 
             elif op_atual == "Passa-alta Butterworth":
-                d0 = st.slider("Frequência de corte (D0)", 1, 250, 30)
+                d0 = st.slider(f"Frequência de corte D0 (1 a {max_d0})", 1, max_d0, default_d0)
                 ordem = st.slider("Ordem do filtro (n)", 1, 10, 2)
                 img_saida = filtros_freq.passa_alta_butterworth(img_entrada, d0, ordem)
 
@@ -395,25 +387,27 @@ def renderizar_interface():
                 img_saida = ruidos.ruido_gaussiano(img_entrada, media, desvio)
 
             elif op_atual == "Ruído Sal":
-                prob = st.slider("Densidade de Sal", 0.01, 0.50, 0.05, step=0.01)
+                prob = st.slider("Probabilidade de Sal (0.00 a 0.50)", 0.00, 0.50, 0.05, step=0.01)
                 img_saida = ruidos.ruido_sal(img_entrada, prob)
 
             elif op_atual == "Ruído Pimenta":
-                prob = st.slider("Densidade de Pimenta", 0.01, 0.50, 0.05, step=0.01)
+                prob = st.slider("Probabilidade de Pimenta (0.00 a 0.50)", 0.00, 0.50, 0.05, step=0.01)
                 img_saida = ruidos.ruido_pimenta(img_entrada, prob)
 
             elif op_atual == "Ruído Sal e Pimenta":
-                p_sal = st.slider("Densidade de Sal", 0.0, 0.50, 0.05, step=0.01)
-                p_pim = st.slider("Densidade de Pimenta", 0.0, 0.50, 0.05, step=0.01)
+                p_sal = st.slider("Probabilidade de Sal (0.00 a 0.50)", 0.00, 0.50, 0.05, step=0.01)
+                p_pim = st.slider("Probabilidade de Pimenta (0.00 a 0.50)", 0.00, 0.50, 0.05, step=0.01)
+                total_ruido = (p_sal + p_pim) * 100
+                st.caption(f"Densidade total de pixels corrompidos: **{total_ruido:.0f}%** (máx. 100%)")
                 img_saida = ruidos.ruido_sal_pimenta(img_entrada, p_sal, p_pim)
 
             st.write("")
             # Botão visual de aplicar processo (força reprocessamento/novo ruído aleatório)
-            st.button("▶ Aplicar processo", type="primary", use_container_width=True)
+            st.button(" Aplicar processo", type="primary", use_container_width=True)
 
         # Cartão de Informações Técnicas da Imagem (Canto Inferior Direito)
         with st.container(border=True):
-            st.markdown("#### ℹ️ Informações da imagem")
+            st.markdown("####  Informações da imagem")
             altura, largura = img_entrada.shape[:2]
             canais_str = "RGB (3)" if tipo_img == "rgb" else "Monocromático (1)"
             profundidade_str = "24 bits" if tipo_img == "rgb" else "8 bits"
@@ -431,7 +425,7 @@ def renderizar_interface():
     # Preenche o botão de download no cabeçalho com a imagem processada atual
     bytes_png = preparar_para_download(img_saida)
     slot_download.download_button(
-        label="💾 Salvar resultado PNG",
+        label=" Salvar resultado PNG",
         data=bytes_png,
         file_name=f"pixellab_{op_atual.lower().replace(' ', '_')}.png",
         mime="image/png",
@@ -446,26 +440,26 @@ def renderizar_interface():
         c_orig, c_proc = st.columns(2)
         with c_orig:
             with st.container(border=True):
-                st.markdown("**🖼️ Imagem original**")
+                st.markdown("Imagem original")
                 st.image(img_entrada, use_container_width=True, clamp=True)
 
         with c_proc:
             with st.container(border=True):
-                st.markdown("**✨ Imagem processada**")
+                st.markdown("Imagem processada")
                 st.image(img_saida, use_container_width=True, clamp=True)
 
         # Linha Inferior: Histogramas Original e Processado (sempre visíveis)
         h_orig, h_proc = st.columns(2)
         with h_orig:
             with st.container(border=True):
-                st.markdown("**📊 Histograma original**")
+                st.markdown("Histograma original")
                 fig_orig = _plotar_histograma_escuro(img_entrada, "#1f77f2", "Original")
                 st.pyplot(fig_orig, use_container_width=True)
                 plt.close(fig_orig)
 
         with h_proc:
             with st.container(border=True):
-                st.markdown("**📊 Histograma processado**")
+                st.markdown("Histograma processado")
                 fig_proc = _plotar_histograma_escuro(img_saida, "#28c7b7", "Processado")
                 st.pyplot(fig_proc, use_container_width=True)
                 plt.close(fig_proc)
@@ -474,7 +468,7 @@ def renderizar_interface():
         if dados_acessorios is not None:
             with st.container(border=True):
                 if dados_acessorios["tipo"] == "canais":
-                    st.markdown("**🎨 Decomposição dos Canais (Escala de Cinza)**")
+                    st.markdown("Decomposição dos Canais (Escala de Cinza)")
                     cols_canais = st.columns(3)
                     for idx, (titulo_c, mat_c) in enumerate(dados_acessorios["itens"]):
                         with cols_canais[idx]:
@@ -482,5 +476,5 @@ def renderizar_interface():
                             st.image(mat_c, use_container_width=True, clamp=True)
 
                 elif dados_acessorios["tipo"] == "laplaciano":
-                    st.markdown("**🔍 Imagem Acessória: Laplaciano Ajustado**")
+                    st.markdown("Imagem Acessória: Laplaciano Ajustado")
                     st.image(dados_acessorios["img"], width=320, clamp=True)
