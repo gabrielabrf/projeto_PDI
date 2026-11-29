@@ -27,6 +27,13 @@ def ruido_pimenta(img, prob_pimenta):
 def ruido_sal_pimenta(img, prob_sal, prob_pimenta):
   rng = np.random.default_rng()
   saida = img.copy()
+
+  # Normaliza caso a soma ultrapasse 1.0 por segurança
+  soma = prob_sal + prob_pimenta
+  if soma > 1.0:
+    prob_sal = prob_sal / soma
+    prob_pimenta = prob_pimenta / soma
+
   aleatorio = rng.random(img.shape[:2])
   saida[aleatorio < prob_sal] = 255
   saida[(aleatorio >= prob_sal) & (aleatorio < (prob_sal + prob_pimenta))] = 0

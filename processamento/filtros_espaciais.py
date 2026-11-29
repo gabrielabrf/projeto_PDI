@@ -93,30 +93,35 @@ def realce_laplaciano(img, tam_janela=3):
   return _lap_2d(img)
 
 
+def _gerar_kernels_sobel(tam_janela):
+  """Gera kernels de Sobel (Gx, Gy) para qualquer tamanho ímpar >= 3."""
+  suav = np.array([1.0, 2.0, 1.0], dtype=np.float64)
+  deriv = np.array([-1.0, 0.0, 1.0], dtype=np.float64)
+
+  passos = max(0, (int(tam_janela) - 3) // 2)
+  v_suav = suav.copy()
+  v_deriv = deriv.copy()
+
+  for _ in range(passos):
+    v_suav = np.convolve(v_suav, suav)
+    v_deriv = np.convolve(v_deriv, suav)
+
+  gx_kernel = np.outer(v_suav, v_deriv)
+  gy_kernel = np.outer(v_deriv, v_suav)
+  return gx_kernel, gy_kernel
+
+
 @_aplicar_por_canal
 def gradiente_sobel(img_cinza, tam_janela=3):
-  f = img_cinza.astype(np.float64)
-  if tam_janela == 3:
-    gx_kernel = np.array([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], dtype=np.float64)
-    gy_kernel = np.array([[-1, -2, -1], [0, 0, 0], [1, 2, 1]], dtype=np.float64)
-  else:
-    gx_kernel = np.array(
-        [
-            [-2, -1, 0, 1, 2],
-            [-3, -2, 0, 2, 3],
-            [-4, -3, 0, 3, 4],
-            [-3, -2, 0, 2, 3],
-            [-2, -1, 0, 1, 2],
-        ],
-        dtype=np.float64,
-    )
-    gy_kernel = gx_kernel.T
+  f = np.asarray(img_cinza, dtype=np.float64)
+  gx_kernel, gy_kernel = _gerar_kernels_sobel(tam_janela)
 
   gx = convolve(f, gx_kernel, mode="reflect")
   gy = convolve(f, gy_kernel, mode="reflect")
   magnitude = np.hypot(gx, gy)
-  if magnitude.max() > 0:
-    magnitude = (magnitude / magnitude.max()) * 255.0
+  max_val = float(np.max(magnitude))
+  if max_val > 0.0:
+    magnitude = (magnitude / max_val) * 255.0
   return np.clip(magnitude, 0, 255).astype(np.uint8)
 
 

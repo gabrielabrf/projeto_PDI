@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import matplotlib.ticker as ticker
 import numpy as np
 import streamlit as st
 from processamento import (
@@ -152,28 +153,43 @@ def _injetar_css_pixellab():
     )
 
 
+import matplotlib.ticker as ticker
+
 def _plotar_histograma_escuro(matriz, cor_fill, titulo):
     """Gera gráfico de histograma estilizado no tema escuro do PixelLab."""
     fig, ax = plt.subplots(figsize=(5.5, 2.3), dpi=110)
     fig.patch.set_facecolor("#141d29")
     ax.set_facecolor("#141d29")
 
-    # Se for RGB, calcula luminância apenas para visualização geral do histograma
-    dados = matriz.mean(axis=2).ravel() if matriz.ndim == 3 else matriz.ravel()
-    hist, bins = np.histogram(dados, bins=256, range=(0, 256))
+    max_y = 1
 
-    ax.fill_between(bins[:-1], hist, color=cor_fill, alpha=0.85)
-    ax.plot(bins[:-1], hist, color=cor_fill, linewidth=1)
+    if matriz.ndim == 3:
+        canais_info = [
+            (0, "#ff5555", "R"),
+            (1, "#50fa7b", "G"),
+            (2, "#58d5f7", "B"),
+        ]
+        for idx, cor, nome in canais_info:
+            hist, bins = np.histogram(matriz[:, :, idx].ravel(), bins=256, range=(0, 256))
+            ax.fill_between(bins[:-1], hist, color=cor, alpha=0.25)
+            ax.plot(bins[:-1], hist, color=cor, linewidth=1.1, label=nome)
+            max_y = max(max_y, hist.max())
+        ax.legend(loc="upper right", frameon=False, labelcolor="#c9d1d9", fontsize=7)
+    else:
+        hist, bins = np.histogram(matriz.ravel(), bins=256, range=(0, 256))
+        ax.fill_between(bins[:-1], hist, color=cor_fill, alpha=0.85)
+        ax.plot(bins[:-1], hist, color=cor_fill, linewidth=1)
+        max_y = max(max_y, hist.max())
 
     ax.set_xlim(0, 255)
     ax.set_xticks([0, 50, 100, 150, 200, 255])
     ax.tick_params(colors="#8b949e", labelsize=8)
     ax.grid(axis="y", color="#243447", linestyle="-", linewidth=0.6, alpha=0.7)
 
-    # Formata eixo Y em 'k' (milhares) se passar de 1000
-    max_y = hist.max() if hist.max() > 0 else 1
     if max_y >= 1000:
-        ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f"{int(x/1000)}k" if x > 0 else "0"))
+        ax.yaxis.set_major_formatter(
+            ticker.FuncFormatter(lambda x, _: f"{x/1000:g}k" if x >= 1000 else f"{int(x)}")
+        )
 
     for spine in ["top", "right"]:
         ax.spines[spine].set_visible(False)
@@ -354,7 +370,7 @@ def renderizar_interface():
                 dados_acessorios = {"tipo": "laplaciano", "img": lap_ajustado}
 
             elif op_atual == "Gradiente de Sobel":
-                tam = st.selectbox("Janela do operador", [3, 5], index=0, format_func=lambda x: f"{x} × {x}")
+                tam = st.selectbox("Janela do operador", [3, 5, 7, 9, 11, 15], index=0, format_func=lambda x: f"{x} × {x}")
                 img_saida = filtros_espaciais.gradiente_sobel(img_entrada, tam)
 
             elif op_atual == "Filtro adaptativo de mediana":
@@ -395,10 +411,14 @@ def renderizar_interface():
                 img_saida = ruidos.ruido_pimenta(img_entrada, prob)
 
             elif op_atual == "Ruído Sal e Pimenta":
-                p_sal = st.slider("Probabilidade de Sal (0.00 a 0.50)", 0.00, 0.50, 0.05, step=0.01)
-                p_pim = st.slider("Probabilidade de Pimenta (0.00 a 0.50)", 0.00, 0.50, 0.05, step=0.01)
-                total_ruido = (p_sal + p_pim) * 100
-                st.caption(f"Densidade total de pixels corrompidos: **{total_ruido:.0f}%** (máx. 100%)")
+                densidade = st.slider("Densidade total do ruído (0% a 100%)", 0.00, 1.00, 0.10, step=0.01)
+                proporcao_sal = st.slider("Proporção Sal vs. Pimenta (% de Sal)", 0.0, 1.0, 0.5, step=0.05)
+                p_sal = densidade * proporcao_sal
+                p_pim = densidade * (1.0 - proporcao_sal)
+                st.caption(
+                    f"Distribuição: **{p_sal*100:.1f}% Sal** (branco) | "
+                    f"**{p_pim*100:.1f}% Pimenta** (preto)"
+                )
                 img_saida = ruidos.ruido_sal_pimenta(img_entrada, p_sal, p_pim)
 
             st.write("")
